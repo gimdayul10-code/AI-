@@ -150,4 +150,62 @@ if generate_btn:
                 system_prompt = (
                     "당신은 교육 참가자의 진심이 담긴 자연스럽고 완성도 높은 교육 소감문을 작성하는 전문 작가입니다. "
                     "지시된 교육명, 목표 글자수, 필수 포함 키워드, 그리고 사용자의 메모(있는 경우)를 자연스럽게 녹여내어 "
-                    "기승전결이 뚜렷한 한
+                    "기승전결이 뚜렷한 한 편의 완성된 소감문을 작성하세요. "
+                    "단어를 기계적으로 나열하지 말고 문맥에 맞게 자연스럽게 활용하며, 정중하고 진솔한 어조(~했습니다, ~였습니다)를 유지하세요. "
+                    "제목이나 부가 설명 없이 소감문 본문만 출력하세요."
+                )
+
+                user_prompt = f"""
+- 교육명: {edu_name}
+- 목표 글자수: {space_option} 약 {char_limit}자 내외 (목표 글자수에 최대한 가깝게 작성할 것)
+- 반드시 포함해야 할 핵심 단어 ({word_count}개): {', '.join(selected_words)}
+- 사용자 추가 메모: {user_note if user_note.strip() else '없음 (교육명과 선택한 키워드를 중심으로 자연스럽게 구성)'}
+"""
+
+                response = client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=0.7,
+                )
+
+                result_text = response.choices[0].message.content.strip()
+                
+                len_with_space = len(result_text)
+                len_without_space = len(result_text.replace(" ", "").replace("\n", ""))
+
+                st.divider()
+                st.subheader("🎉 완성된 교육 소감문")
+                
+                st.markdown(
+                    f"""
+                    <div style="background-color: #f8f9fa; padding: 20px; border-radius: 10px; border: 1px solid #e0e0e0; line-height: 1.8; font-size: 16px; color: #1f1f1f;">
+                        {result_text.replace(chr(10), '<br>')}
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+                
+                st.caption(f"📊 작성된 글자수: **공백 포함 {len_with_space}자** / **공백 제외 {len_without_space}자**")
+
+                col_copy, col_down = st.columns([3, 1])
+                with col_copy:
+                    with st.expander("📋 텍스트 복사하기 (우측 상단 복사 아이콘 클릭)"):
+                        st.code(result_text, language=None)
+                with col_down:
+                    st.download_button(
+                        label="💾 텍스트 파일(.txt) 다운로드",
+                        data=result_text,
+                        file_name=f"{edu_name}_소감문.txt",
+                        mime="text/plain",
+                        use_container_width=True
+                    )
+
+            except RateLimitError:
+                st.error("🚨 **[Error 429]** OpenAI API 사용량 한도를 초과했거나 계정 잔액이 부족합니다. OpenAI 빌링 페이지를 확인해 주세요.")
+            except APIError as e:
+                st.error(f"🚨 OpenAI API 오류가 발생했습니다: {e}")
+            except Exception as e:
+                st.error(f"🚨 알 수 없는 오류가 발생했습니다: {e}")
